@@ -33,3 +33,8 @@ def test_api_key_protects_data_routes(monkeypatch):
         assert client.get("/health").status_code == 200
         assert client.get("/tables").status_code == 401
         assert client.get("/tables", headers={"X-API-Key": "test-secret"}).status_code == 200
+
+
+def test_non_ascii_api_key_does_not_crash(monkeypatch):
+    monkeypatch.setenv("DATAPULSE_API_KEY", "ascii-key")
+    assert TestClient(app).get("/tables", headers={"X-API-Key": b"\xe9"}).status_code == 401

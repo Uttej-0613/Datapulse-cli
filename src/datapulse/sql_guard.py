@@ -46,6 +46,16 @@ def validate_select(sql: str) -> str:
     return tree.sql(dialect="sqlite")
 
 
+def _authorize_sql(action, first, second, database, trigger):
+    # An independent engine-level guard: parsing alone is not a security boundary.
+    if action in {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_RECURSIVE}:
+        return sqlite3.SQLITE_OK
+    if action == sqlite3.SQLITE_FUNCTION:
+        name = (second or first or "").casefold()
+        return sqlite3.SQLITE_DENY if name in {"load_extension", "readfile", "writefile", "fts3_tokenizer"} else sqlite3.SQLITE_OK
+    return sqlite3.SQLITE_DENY
+
+
 def execute_readonly(sql: str, db_path=None) -> dict:
     safe_sql = validate_select(sql)
     path = Path(db_path or DB_PATH).expanduser().resolve()
@@ -55,6 +65,7 @@ def execute_readonly(sql: str, db_path=None) -> dict:
     connection.row_factory = sqlite3.Row
     try:
         connection.execute("PRAGMA query_only=ON")
+        connection.set_authorizer(_authorize_sql)
         connection.set_progress_handler(lambda: 1, MAX_STEPS)
         cursor = connection.execute(safe_sql)
         rows = [dict(row) for row in cursor.fetchmany(MAX_ROWS + 1)]
@@ -67,3 +78,4 @@ def execute_readonly(sql: str, db_path=None) -> dict:
         raise
     finally:
         connection.close()
+

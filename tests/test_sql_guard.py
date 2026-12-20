@@ -45,3 +45,18 @@ def test_query_results_are_capped(tmp_path, monkeypatch):
 def test_cte_and_union_are_allowed():
     assert "WITH" in validate_select("WITH nums AS (SELECT 1 AS n) SELECT n FROM nums").upper()
     assert "UNION" in validate_select("SELECT 1 UNION SELECT 2").upper()
+
+
+def test_engine_authorizer_blocks_write_without_parser(tmp_path):
+    from datapulse.sql_guard import _authorize_sql
+    connection = sqlite3.connect(tmp_path / "authorizer.db")
+    try:
+        connection.execute("CREATE TABLE example(x)")
+        connection.set_authorizer(_authorize_sql)
+        assert connection.execute("SELECT count(*) FROM example").fetchone() == (0,)
+        with pytest.raises(sqlite3.DatabaseError):
+            connection.execute("INSERT INTO example VALUES(1)")
+        with pytest.raises(sqlite3.DatabaseError):
+            connection.execute("PRAGMA query_only=OFF")
+    finally:
+        connection.close()
