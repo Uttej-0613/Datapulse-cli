@@ -1,0 +1,11 @@
+FROM python:3.12-slim
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY src ./src
+RUN pip install --no-cache-dir .
+COPY samples/sample_data.csv ./samples/sample_data.csv
+COPY deployment ./deployment
+USER 65534:65534
+EXPOSE 10000
+CMD ["sh", "-c", "exec streamlit run deployment/dashboard_demo.py --server.address 0.0.0.0 --server.port ${PORT:-10000} --server.headless true --browser.gatherUsageStats false"]
