@@ -26,7 +26,7 @@ async def api_key_guard(request: Request, call_next):
         return JSONResponse(status_code=503, content={"detail": "Service authentication is not configured."})
     if api_key and request.url.path != "/health":
         supplied = request.headers.get("X-API-Key", "")
-        if not hmac.compare_digest(supplied, api_key):
+        if not hmac.compare_digest(supplied.encode("utf-8"), api_key.encode("utf-8")):
             return JSONResponse(status_code=401, content={"detail": "A valid API key is required."})
     return await call_next(request)
 
@@ -96,3 +96,4 @@ def natural_language_query(request: AskRequest):
     except Exception as exc:
         logger.exception("Natural-language SQL request failed")
         raise HTTPException(502, "AI SQL provider is temporarily unavailable.") from exc
+
